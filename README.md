@@ -1,10 +1,14 @@
 # Quantopsy
 
 <!-- project-family:start -->
-> **Project family:** [AI Research & Evaluation](https://github.com/alvarovillalbaa#ai-research-and-evaluation) · **Area:** Quantization
+> **Project family:** [AI Research Lab](https://github.com/alvarovillalbaa#ai-research-lab) · **Area:** Quantization
 <!-- project-family:end -->
 
 Investigate quantization loss and create a local weight-restoration candidate.
+
+Quantopsy is the quantization component of [AI Lab](https://github.com/alvarovillalbaa/ai-lab).
+Use it independently from source. Lab owns the revision selection and cross-component study report.
+This repository owns GGUF handling, candidate construction and the [frozen behavior comparison](docs/behavior.md).
 
 The source inspects GGUF containers, compares selected weights and supplied
 linear activation probes, and restores explicitly selected Q4_0 tensors from
