@@ -156,7 +156,7 @@ were not evaluated by that byte-level packet. The separate
 completed inference and failed its recovery criteria. Default v1 still excludes
 Q8 and requires selected F16 bytes.
 
-MIT licensed. Original implementation; see [primary sources](docs/sources.md).
+MIT licensed. Original implementation; see [primary sources](SOURCES.md).
 
 ## Explicit input-embedding restoration v3
 
@@ -188,3 +188,5 @@ and **failed the unchanged recovery criteria**. Original token records,
 independent arithmetic and owned cleanup are retained; temporary CI is retired.
 The previous negative study is unchanged. Restoring more weights costs space
 and does not establish optimal quantization or general recovery.
+
+[References](REFERENCES.md) · [Sources](SOURCES.md) · [Evidence limits](GAPS.md)

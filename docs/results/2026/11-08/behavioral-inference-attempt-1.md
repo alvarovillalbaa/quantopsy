@@ -52,7 +52,7 @@ Immutable originals:
 
 The receipt is the exact result-line JSON plus newline. Preserve raw captures,
 negative status and cleanup failure unchanged. The [frozen contract](../../../proposals/behavioral-inference-v1.md)
-and [engine protocol](../../../research/2026/11-08/behavioral-engine.md) retain
+and [engine protocol](../../../research/behavioral-recovery/evidence/behavioral-engine.md) retain
 the scientific and operational proof limits.
 
 Independent evidence review decoded all 63 direct gzip captures (242,219 bytes)

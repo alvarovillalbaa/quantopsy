@@ -2,7 +2,7 @@
 
 The [product contract](spec.md) keeps model behavior acceptance separate from
 the byte-level and numerical work implemented here. The supported profile is
-deliberately smaller than the [pinned GGUF specification](sources.md).
+deliberately smaller than the [pinned GGUF specification](../SOURCES.md).
 
 ## Admission and file ownership
 
