@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Quantopsy · What did the model lose?</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--paper:#11131a;--ink:#f3f5ff;--muted:#a8b0c1;--rule:#303543;--teal:#7de3c3;--orange:#ffb397;--lilac:#b8adff;--mono:ui-monospace,Menlo,Consolas,monospace}
+body{margin:0 auto;width:min(1120px,91vw);background:var(--paper);color:var(--ink);font:15px/1.45 system-ui,sans-serif}
+button{color:inherit;font:inherit;cursor:pointer;border:none;background:none;border-radius:8px}
+button:focus-visible,summary:focus-visible{outline:3px solid #fff;outline-offset:3px}
+button:hover{filter:brightness(1.3)}
+header,.line,.choices,.key,.identity,.metrics{display:flex;align-items:center}
+header,.line{justify-content:space-between;gap:12px}
+header{height:67px;border-bottom:1px solid var(--rule)}
+.identity{gap:10px;font-weight:650;font-size:21px;letter-spacing:-.7px}
+header small,.flag,.kicker{font:12px/1.4 var(--mono);letter-spacing:.07em;color:var(--muted)}
+main{padding-top:25px}h1{font-size:clamp(28px,3vw,44px);line-height:1.04;letter-spacing:-1.6px;margin:6px 0 11px;font-weight:650}
+p{margin:0;color:var(--muted)}.kicker{color:var(--lilac)}
+.choices{background:#1a1d27;padding:5px;border-radius:11px;gap:5px}
+.choices button{padding:10px 15px;font-size:14px;line-height:1.1;text-align:left;white-space:nowrap;color:var(--muted)}
+.choices button[aria-pressed=true]{color:#1b1936;background:var(--lilac);font-weight:650}
+.metrics{border-radius:13px;border:1px solid var(--rule);margin:23px 0 24px;padding:17px 0;align-items:stretch}
+.metrics section{flex:1;padding:0 22px}.metrics section+section{border-left:1px solid var(--rule)}
+.metrics h2{color:var(--muted);font-size:13px;font-weight:500;line-height:1.1;margin:0 0 7px}
+.metrics b{font-size:30px;line-height:1.12;letter-spacing:-1px;font-variant-numeric:tabular-nums}
+#verdict,#errors{color:var(--orange)}#recovered{color:var(--teal)}
+.grid{display:grid;grid-template-columns:1.52fr repeat(8,1fr);gap:8px;align-items:center}
+.grid .column{text-align:center;color:var(--muted);font-size:13px}
+.row{font-size:14px;line-height:1.2}.tile{min-height:44px;font:550 16px var(--mono);border:1px solid transparent}
+.tile[data-state="loss"],.miss{background:#3a2c19;color:#ffda8b}.tile[data-state="pass"],.pass{background:#183c36;color:var(--teal)}
+.tile[data-state="break"],.bad{background:#4a2929;color:var(--orange)}.tile[data-state="other"],.other{background:#242937;color:#b9c3d9}
+.tile[aria-pressed=true]{border:2px solid currentColor;box-shadow:0 0 0 2px var(--paper),0 0 0 3px #ffffff80}
+.key{gap:17px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin:14px 0 18px}
+.key i{font:600 13px var(--mono);border-radius:4px;padding:1px 5px}
+.key span:last-child{margin-left:auto}
+.detail{display:grid;grid-template-columns:1fr 1.16fr;gap:34px;background:#1a1d27;border-radius:13px;padding:22px}
+.detail h2{font-size:19px;line-height:1.15;margin:6px 0 10px;letter-spacing:-.3px}.detail p{font-size:14px;max-width:50ch}
+.bar{display:grid;gap:9px;grid-template-columns:82px 1fr 73px;font-size:13px;align-items:center;min-height:30px}
+.bar>span{display:block;background:var(--rule);border-radius:6px;overflow:hidden}
+.bar i{display:block;height:10px;background:#c3cada;border-radius:6px}
+.bar:nth-child(2) i{background:#8490ab}.bar:nth-child(3) i{background:var(--lilac)}
+.bar b{font:14px var(--mono);text-align:right}
+details{margin-top:10px;font-size:13px;color:var(--muted)}summary{cursor:pointer}
+#exact{font:12px/1.6 var(--mono);margin-top:8px;overflow-wrap:anywhere}
+footer{padding:16px 0 22px;color:var(--muted);font-size:13px}footer details{margin-top:7px}footer p{margin:9px 0;max-width:91ch}code{overflow-wrap:anywhere}
+@media(max-width:900px){.line{display:block}.choices{display:inline-flex;margin-top:12px}.metrics section{padding:0 11px}.metrics b{font-size:23px}.grid{gap:6px}.row{font-size:13px}.detail{grid-template-columns:1fr;gap:14px}.key span:last-child{margin-left:0}}
+@media(max-width:650px){header small{font-size:10px;text-align:right}header{height:56px}.identity{font-size:18px}.choices{width:100%;margin-top:17px}.choices button{padding:11px 7px;flex:1;text-align:center;font-size:13px}.metrics{display:grid;grid-template-columns:1fr 1fr;row-gap:16px;margin:14px 0}.metrics section:nth-child(3){border:0}.grid{grid-template-columns:1.25fr 1fr 1fr}.grid .column{text-align:left;grid-column:1}.grid .row{text-align:center;grid-row:1}.key{gap:10px}.tile{min-height:36px}.detail{padding:15px}main{padding-top:17px}p{font-size:14px}.flag{font-size:11px}}
+</style>
+</head>
+<body>
+<header>
+<div class="identity"><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#b8adff"/><g stroke="#19172c" stroke-width="2.6" fill="none"><circle cx="15" cy="15" r="8"/><path d="M19 19l7 7M11 16h2l2-5 2 7 2-3"/></g></svg>Quantopsy</div>
+<small>STORIES 15M &nbsp; / &nbsp; 13 NOV 2026</small>
+</header>
+<main>
+<div class="line"><div>
+<div class="kicker">FROZEN STUDY &nbsp; 02</div>
+<h1>What did the model lose?</h1>
+<p>Inspect eight stories scored on CPU. All measurements come from a saved run.</p></div>
+<div class="choices" role="group" aria-label="Select a restoration candidate">
+<button type="button" id="v2" aria-pressed="false">42 matrices</button>
+<button type="button" id="v3" aria-pressed="true">+ input embedding</button>
+</div></div>
+<div class="metrics" aria-live="polite">
+<section><h2>Recovered losses</h2><b id="recovered"></b></section>
+<section><h2>Regressions over limit</h2><b id="errors"></b></section>
+<section><h2>Candidate file</h2><b id="bytes"></b></section>
+<section><h2>Recovery verdict</h2><b id="verdict"></b></section>
+</div>
+<div class="grid" id="matrix" role="group" aria-label="Choose a story and metric to inspect"></div>
+<div class="key"><span><i class="pass">+</i> Recovered</span><span><i class="bad">!</i> Regression</span><span><i class="miss">×</i> Unrecovered</span><span><i class="other">–</i> No qualifying loss</span><span>Select a cell to inspect it.</span></div>
+<section class="detail" aria-live="polite">
+<div><div class="flag" id="flag"></div><h2 id="story"></h2><p id="reason"></p></div>
+<div><div id="chart"></div><details><summary>Exact values and limits</summary><div id="exact"></div></details></div>
+</section>
+</main>
+<footer>
+<p id="sizeNote"></p>
+<details><summary>How to read this experiment</summary>
+<p>Two candidates share the same 42 restored F32 matrices. The larger one also restores the input embedding. The Q8_0 output head stays unchanged. Sizes are decimal MB on disk. Neither resident memory nor generation speed is measured here.</p>
+<p>The scorer used 368 target tokens per role, always conditioning on the correct preceding tokens. Higher next-token accuracy and lower mean target negative log-likelihood (NLL) are better. A loss qualifies at 0.02 accuracy or 0.005 NLL. A candidate must recover at least half of each qualifying loss and stay within both regression limits on every case. The regression symbol takes precedence if a case also misses recovery.</p>
+<p>The saved comparator used exact decimals. Display rounding and your selection never alter its verdict. These results concern eight task continuations on one model. General quality and the best format for your hardware remain open questions.</p>
+<p>Data extracted from <code>docs/results/2026/11-13/embedding-study-v2-attempt-1.json</code> under <code>comparisons.v2.value</code> and <code>comparisons.v3.value</code>. See <code>docs/studies/embedding-v2.json</code> for the frozen protocol. This offline viewer performs no inference or network requests.</p>
+</details>
+</footer>
+<noscript>Enable JavaScript locally to inspect the saved measurements.</noscript>
+<script>
+const runs = {
+  "v2": {
+    "size": 39605952,
+    "acceptance": {"complete_runs":true,"measurements_pass":false,"qualifying_loss_cases":12,"recovered_cases":9,"regression_cases":4,"repair_manifest_records_bound":true,"supplied_recovery_records_pass":false},
+    "cases": [
+      {"task":"embedding-v2-01-scarf","metric":"mean_target_nll","values":{"candidate":"1.889429666532","quantized":"2.007613602570","reference":"1.877850504153"},"thresholds":{"max_quantized_regression":"0.01","max_reference_regression":"0.02","min_quantization_loss":"0.005","min_recovery_fraction":"0.5"},"loss":true,"recovered":true,"ref":false,"quant":false},
+      {"task":"embedding-v2-01-scarf","metric":"target_token_accuracy","values":{"candidate":"0.541666666667","quantized":"0.562500000000","reference":"0.541666666667"},"thresholds":{"max_quantized_regression":"0.02","max_reference_regression":"0.03","min_quantization_loss":"0.02","min_recovery_fraction":"0.5"},"loss":false,"recovered":false,"ref":false,"quant":true},
+      {"task":"embedding-v2-02-puzzle","metric":"mean_target_nll","values":{"candidate":"3.054235462684","quantized":"3.007463142947","reference":"3.015402356356"},"thresholds":{"max_quantized_regression":"0.01","max_reference_regression":"0.02","min_quantization_loss":"0.005","min_recovery_fraction":"0.5"},"loss":false,"recovered":false,"ref":true,"quant":true},
+      {"task":"embedding-v2-02-puzzle","metric":"target_token_accuracy","values":{"candidate":"0.386363636364","quantized":"0.363636363636","reference":"0.386363636364"},"thresholds":{"max_quantized_regression":"0.02","max_reference_regression":"0.03","min_quantization_loss":"0.02","min_recovery_fraction":"0.5"},"loss":true,"recovered":true,"ref":false,"quant":false},
+      {"task":"embedding-v2-03-hat","metric":"mean_target_nll","values":{"candidate":"2.285251679189","quantized":"2.380672268909","reference":"2.276416618868"},"thresholds":{"max_quantized_regression":"0.01","max_reference_regression":"0.02","min_quantization_loss":"0.005","min_recovery_fraction":"0.5"},"loss":true,"recovered":true,"ref":false,"quant":false},
+      {"task":"embedding-v2-03-hat","metric":"target_token_accuracy","values":{"candidate":"0.422222222222","quantized":"0.422222222222","reference":"0.400000000000"},"thresholds":{"max_quantized_regression":"0.02","max_reference_regression":"0.03","min_quantization_loss":"0.02","min_recovery_fraction":"0.5"},"loss":false,"recovered":false,"ref":false,"quant":false},
+      {"task":"embedding-v2-04-paint","metric":"mean_target_nll","values":{"candidate":"2.933925179389","quantized":"2.985639973491","reference":"2.846383758552"},"thresholds":{"max_quantized_regression":"0.01","max_reference_regression":"0.02","min_quantization_loss":"0.005","min_recovery_fraction":"0.5"},"loss":true,"recovered":false,"ref":true,"quant":false},
+      {"task":"embedding-v2-04-paint","metric":"target_token_accuracy","values":{"candidate":"0.318181818182","quantized":"0.318181818182","reference":"0.363636363636"},"thresholds":{"max_quantized_regression":"0.02","max_reference_regression":"0.03","min_quantization_loss":"0.02","min_recovery_fraction":"0.5"},"loss":true,"recovered":false,"ref":true,"quant":false},
+      {"task":"embedding-v2-05-bridge","metric":"mean_target_nll","values":{"candidate":"2.709996650630","quantized":"2.880412449833","reference":"2.710555000820"},"thresholds":{"max_quantized_regression":"0.01","max_reference_regression":"0.02","min_quantization_loss":"0.005","min_recovery_fraction":"0.5"},"loss":true,"recovered":true,"ref":false,"quant":false},
+      {"task":"embedding-v2-05-bridge","metric":"target_token_accuracy","values":{"candidate":"0.413043478261","quantized":"0.413043478261","reference":"0.391304347826"},"thresholds":{"max_quantized_regression":"0.02","max_reference_regression":"0.03","min_quantization_loss":"0.02","min_recovery_fraction":"0.5"},"loss":false,"recovered":false,"ref":false,"quant":false},
+      {"task":"embedding-v2-06-basket","metric":"mean_target_nll","values":{"candidate":"2.922869987257","quantized":"3.100551056129","reference":"2.934471237239"},"thresholds":{"max_quantized_regression":"0.01","max_reference_regression":"0.02","min_quantization_loss":"0.005","min_recovery_fraction":"0.5"},"loss":true,"recovered":true,"ref":false,"quant":false},
+      {"task":"embedding-v2-06-basket","metric":"target_token_accuracy","values":{"candidate":"0.404255319149","quantized":"0.361702127660","reference":"0.404255319149"},"thresholds":{"max_quantized_regression":"0.02","max_reference_regression":"0.03","min_quantization_loss":"0.02","min_recovery_fraction":"0.5"},"loss":true,"recovered":true,"ref":false,"quant":false},
+      {"task":"embedding-v2-07-snow","metric":"mean_target_nll","values":{"candidate":"2.931716712039","quantized":"3.258827315874","reference":"2.953205575243"},"thresholds":{"max_quantized_regression":"0.01","max_reference_regression":"0.02","min_quantization_loss":"0.005","min_recovery_fraction":"0.5"},"loss":true,"recovered":true,"ref":false,"quant":false},
+      {"task":"embedding-v2-07-snow","metric":"target_token_accuracy","values":{"candidate":"0.360000000000","quantized":"0.300000000000","reference":"0.360000000000"},"thresholds":{"max_quantized_regression":"0.02","max_reference_regression":"0.03","min_quantization_loss":"0.02","min_recovery_fraction":"0.5"},"loss":true,"recovered":true,"ref":false,"quant":false},
+      {"task":"embedding-v2-08-bell","metric":"mean_target_nll","values":{"candidate":"3.329014575622","quantized":"3.443923367537","reference":"3.309819308628"},"thresholds":{"max_quantized_regression":"0.01","max_reference_regression":"0.02","min_quantization_loss":"0.005","min_recovery_fraction":"0.5"},"loss":true,"recovered":true,"ref":false,"quant":false},
+      {"task":"embedding-v2-08-bell","metric":"target_token_accuracy","values":{"candidate":"0.340909090909","quantized":"0.340909090909","reference":"0.363636363636"},"thresholds":{"max_quantized_regression":"0.02","max_reference_regression":"0.03","min_quantization_loss":"0.02","min_recovery_fraction":"0.5"},"loss":true,"recovered":false,"ref":false,"quant":false}
+    ]
+  },
+  "v3": {
+    "size": 71285952,
+    "acceptance": {"complete_runs":true,"measurements_pass":false,"qualifying_loss_cases":12,"recovered_cases":12,"regression_cases":4,"repair_manifest_records_bound":true,"supplied_recovery_records_pass":false},
+    "cases": [
+      {"task":"embedding-v2-01-scarf","metric":"mean_target_nll","values":{"candidate":"1.878264049292","quantized":"2.007613602570","reference":"1.877850504153"},"thresholds":{"max_quantized_regression":"0.01","max_reference_regression":"0.02","min_quantization_loss":"0.005","min_recovery_fraction":"0.5"},"loss":true,"recovered":true,"ref":false,"quant":false},
+      {"task":"embedding-v2-01-scarf","metric":"target_token_accuracy","values":{"candidate":"0.541666666667","quantized":"0.562500000000","reference":"0.541666666667"},"thresholds":{"max_quantized_regression":"0.02","max_reference_regression":"0.03","min_quantization_loss":"0.02","min_recovery_fraction":"0.5"},"loss":false,"recovered":false,"ref":false,"quant":true},
+      {"task":"embedding-v2-02-puzzle","metric":"mean_target_nll","values":{"candidate":"3.019690307011","quantized":"3.007463142947","reference":"3.015402356356"},"thresholds":{"max_quantized_regression":"0.01","max_reference_regression":"0.02","min_quantization_loss":"0.005","min_recovery_fraction":"0.5"},"loss":false,"recovered":false,"ref":false,"quant":true},
+      {"task":"embedding-v2-02-puzzle","metric":"target_token_accuracy","values":{"candidate":"0.386363636364","quantized":"0.363636363636","reference":"0.386363636364"},"thresholds":{"max_quantized_regression":"0.02","max_reference_regression":"0.03","min_quantization_loss":"0.02","min_recovery_fraction":"0.5"},"loss":true,"recovered":true,"ref":false,"quant":false},
+      {"task":"embedding-v2-03-hat","metric":"mean_target_nll","values":{"candidate":"2.276798517505","quantized":"2.380672268909","reference":"2.276416618868"},"thresholds":{"max_quantized_regression":"0.01","max_reference_regression":"0.02","min_quantization_loss":"0.005","min_recovery_fraction":"0.5"},"loss":true,"recovered":true,"ref":false,"quant":false},
+      {"task":"embedding-v2-03-hat","metric":"target_token_accuracy","values":{"candidate":"0.400000000000","quantized":"0.422222222222","reference":"0.400000000000"},"thresholds":{"max_quantized_regression":"0.02","max_reference_regression":"0.03","min_quantization_loss":"0.02","min_recovery_fraction":"0.5"},"loss":false,"recovered":false,"ref":false,"quant":true},
+      {"task":"embedding-v2-04-paint","metric":"mean_target_nll","values":{"candidate":"2.854223144278","quantized":"2.985639973491","reference":"2.846383758552"},"thresholds":{"max_quantized_regression":"0.01","max_reference_regression":"0.02","min_quantization_loss":"0.005","min_recovery_fraction":"0.5"},"loss":true,"recovered":true,"ref":false,"quant":false},
+      {"task":"embedding-v2-04-paint","metric":"target_token_accuracy","values":{"candidate":"0.363636363636","quantized":"0.318181818182","reference":"0.363636363636"},"thresholds":{"max_quantized_regression":"0.02","max_reference_regression":"0.03","min_quantization_loss":"0.02","min_recovery_fraction":"0.5"},"loss":true,"recovered":true,"ref":false,"quant":false},
+      {"task":"embedding-v2-05-bridge","metric":"mean_target_nll","values":{"candidate":"2.711875035827","quantized":"2.880412449833","reference":"2.710555000820"},"thresholds":{"max_quantized_regression":"0.01","max_reference_regression":"0.02","min_quantization_loss":"0.005","min_recovery_fraction":"0.5"},"loss":true,"recovered":true,"ref":false,"quant":false},
+      {"task":"embedding-v2-05-bridge","metric":"target_token_accuracy","values":{"candidate":"0.391304347826","quantized":"0.413043478261","reference":"0.391304347826"},"thresholds":{"max_quantized_regression":"0.02","max_reference_regression":"0.03","min_quantization_loss":"0.02","min_recovery_fraction":"0.5"},"loss":false,"recovered":false,"ref":false,"quant":true},
+      {"task":"embedding-v2-06-basket","metric":"mean_target_nll","values":{"candidate":"2.937065327621","quantized":"3.100551056129","reference":"2.934471237239"},"thresholds":{"max_quantized_regression":"0.01","max_reference_regression":"0.02","min_quantization_loss":"0.005","min_recovery_fraction":"0.5"},"loss":true,"recovered":true,"ref":false,"quant":false},
+      {"task":"embedding-v2-06-basket","metric":"target_token_accuracy","values":{"candidate":"0.404255319149","quantized":"0.361702127660","reference":"0.404255319149"},"thresholds":{"max_quantized_regression":"0.02","max_reference_regression":"0.03","min_quantization_loss":"0.02","min_recovery_fraction":"0.5"},"loss":true,"recovered":true,"ref":false,"quant":false},
+      {"task":"embedding-v2-07-snow","metric":"mean_target_nll","values":{"candidate":"2.952955751190","quantized":"3.258827315874","reference":"2.953205575243"},"thresholds":{"max_quantized_regression":"0.01","max_reference_regression":"0.02","min_quantization_loss":"0.005","min_recovery_fraction":"0.5"},"loss":true,"recovered":true,"ref":false,"quant":false},
+      {"task":"embedding-v2-07-snow","metric":"target_token_accuracy","values":{"candidate":"0.360000000000","quantized":"0.300000000000","reference":"0.360000000000"},"thresholds":{"max_quantized_regression":"0.02","max_reference_regression":"0.03","min_quantization_loss":"0.02","min_recovery_fraction":"0.5"},"loss":true,"recovered":true,"ref":false,"quant":false},
+      {"task":"embedding-v2-08-bell","metric":"mean_target_nll","values":{"candidate":"3.300846024765","quantized":"3.443923367537","reference":"3.309819308628"},"thresholds":{"max_quantized_regression":"0.01","max_reference_regression":"0.02","min_quantization_loss":"0.005","min_recovery_fraction":"0.5"},"loss":true,"recovered":true,"ref":false,"quant":false},
+      {"task":"embedding-v2-08-bell","metric":"target_token_accuracy","values":{"candidate":"0.363636363636","quantized":"0.340909090909","reference":"0.363636363636"},"thresholds":{"max_quantized_regression":"0.02","max_reference_regression":"0.03","min_quantization_loss":"0.02","min_recovery_fraction":"0.5"},"loss":true,"recovered":true,"ref":false,"quant":false}
+    ]
+  }
+};
+const $ = id => document.getElementById(id);
+const tasks = runs.v3.cases.filter((_,i) => i%2===0).map(c => {
+  const name=c.task.split('-').pop();
+  return name[0].toUpperCase()+name.slice(1);
+});
+const labels=['Mean NLL','Accuracy'];
+const states={pass:['+','Recovered'],break:['!','Regression'],loss:['×','Unrecovered'],other:['–','No qualifying loss']};
+let profile='v3', index=1;
+function state(c){
+  if(c.ref || c.quant) return 'break';
+  if(c.recovered) return 'pass';
+  return c.loss?'loss':'other';
+}
+function place(el,col,row){
+  const narrow=window.matchMedia('(max-width:650px)').matches;
+  el.style.gridColumn=narrow ? row : col;
+  el.style.gridRow=narrow ? col : row;
+}
+function select(i){
+  index=i;
+  const c=runs[profile].cases[index], accuracy=c.metric==='target_token_accuracy';
+  const unit=accuracy?' percentage points':' NLL';
+  const scale=accuracy?100:1;
+  const decimals=accuracy ? 2 : 4;
+  const fmt=v=>(Number(v)*scale).toFixed(decimals);
+  const title=tasks[Math.floor(i/2)];
+  const direction=accuracy?'higher is better':'lower is better';
+  $('flag').textContent=states[state(c)][1].toUpperCase()+'  /  '+direction.toUpperCase();
+  $('flag').style.color=state(c)==='break'?'var(--orange)':c.recovered?'var(--teal)':'var(--muted)';
+  $('story').textContent=title+'  ·  '+(accuracy?'Target token accuracy':'Mean target NLL');
+  const limits=c.thresholds;
+  const after=Number(c.values.candidate), before=Number(c.values.quantized), ref=Number(c.values.reference);
+  const delta=(before-after)*(accuracy?1:-1);
+  let lines=[];
+  if(c.quant)lines.push('The candidate trails the quantized baseline by '+fmt(delta)+unit+'. The limit is '+fmt(limits.max_quantized_regression)+'.');
+  if(c.ref)lines.push('It exceeds the reference regression limit of '+fmt(limits.max_reference_regression)+unit+'.');
+  if(c.loss)lines.push(c.recovered?'The candidate recovered at least half of the qualifying loss.':'The candidate did not recover half of the qualifying loss.');
+  else lines.push('The baseline had no qualifying loss on this metric.');
+  $('reason').textContent=lines.join(' ');
+  $('chart').replaceChildren();
+  const max=accuracy?1:Math.max(after,before,ref);
+  for(const [name,value] of [['Reference',ref],['Quantized',before],['Candidate',after]]){
+    const row=document.createElement('div'), track=document.createElement('span'), fill=document.createElement('i'), num=document.createElement('b');
+    row.className='bar'; fill.style.width=100*value/max+'%'; track.append(fill);num.textContent=fmt(value)+(accuracy?'%':'');
+    row.append(name,track,num);$('chart').append(row);
+  }
+  $('exact').replaceChildren();
+  for(const [key,value] of Object.entries({...c.values,...limits})){
+    const row=document.createElement('div');row.textContent=key+' = '+value;$('exact').append(row);
+  }
+  document.querySelectorAll('.tile').forEach((el,j)=>el.setAttribute('aria-pressed',String(i===j)));
+}
+function render(){
+  const run=runs[profile], a=run.acceptance;
+  ['v2','v3'].forEach(id=>$(id).setAttribute('aria-pressed',String(profile===id)));
+  $('recovered').textContent=a.recovered_cases+' / '+a.qualifying_loss_cases;
+  $('errors').textContent=a.regression_cases+' / '+run.cases.length;
+  $('bytes').textContent=(run.size/1e6).toFixed(2)+' MB';
+  $('verdict').textContent=a.measurements_pass?'Passed':'Failed';
+  $('sizeNote').textContent='Reference 98.36 MB  ·  Quantized 19.08 MB  ·  Restoration added '+((run.size-19077344)/1e6).toFixed(2)+' MB. Both candidates failed the study.';
+  const grid=$('matrix');grid.replaceChildren();
+  for(const [j,name] of [...tasks,...labels].entries()){
+    const el=document.createElement('span');el.className=j<8?'column':'row';el.textContent=name;
+    place(el,j<8?j+2:1,j<8?1:j-6);grid.append(el);
+  }
+  run.cases.forEach((c,i)=>{
+    const task=Math.floor(i/2),metric=i%2,button=document.createElement('button');
+    const key=state(c);
+    button.className='tile';button.id='case'+i;button.dataset.state=key;
+    button.textContent=states[key][0];button.setAttribute('aria-label',[tasks[task],labels[metric],states[key][1]].join(', '));
+    place(button,task+2,metric+2);button.onclick=()=>select(i);grid.append(button);
+  });
+  select(index);
+}
+for(const p of ['v2','v3'])$(p).onclick=()=>{profile=p;render()};
+window.matchMedia('(max-width:650px)').addEventListener('change',render);
+render();
+</script>
+</body></html>

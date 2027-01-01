@@ -1,31 +1,66 @@
 # Quantopsy
 
+**Find out which tasks a compressed model lost and what it costs to bring them back.**
+
+[Explore the offline demo](docs/launch/index.html) · [Watch the 30-second walkthrough](docs/launch/demo.mp4) · [Five practical examples](docs/launch/use-cases.md) · [Product roadmap](docs/roadmap.md)
+
+[![Quantopsy compares the original, quantized and restored models. The 43-tensor candidate recovered all 12 qualifying losses and still failed on four regressions.](docs/launch/preview.png)](docs/launch/index.html)
+
+**Why did a 12/12 recovery fail?** On *Scarf*, the quantized model got
+56.25% of target tokens right. Restoring the input embedding alongside 42 matrices
+brought that down to 54.17%. The 2.08 percentage point drop exceeded the two-point
+limit. Three other cases also broke their limits.
+
+| Frozen comparison | GGUF size | Losses recovered | Excessive regressions | Decision |
+| --- | ---: | ---: | ---: | --- |
+| 42 internal matrices | 39.61 MB | 9 / 12 | 4 / 16 | Failed |
+| Same matrices + input embedding | 71.29 MB | 12 / 12 | 4 / 16 | Failed |
+
+[Read the experiment](docs/results/2026/11-13/embedding-study-v2-attempt-1.md).
+Eight short story continuations, two metrics, one 15M model and 368 target tokens per role.
+The table reports file sizes in decimal MB. Memory use, general model quality and
+the best quantization for your machine remain open questions.
+
+## Try it in one minute
+
+**In a browser.** [Open the HTML file on GitHub](docs/launch/index.html),
+select **Download raw file** and open the saved file in a browser with JavaScript enabled.
+Switch candidates and select a cell to compare its three measurements and exact limits.
+Everything runs offline against saved data. You need no account, model, key or server.
+
+**On macOS or Linux.** Install from source with Git and Python 3.11+ in one command.
+The CLI runs directly from the checkout using the standard library.
+
+```sh
+git clone --depth 1 https://github.com/alvarovillalbaa/quantopsy.git && cd quantopsy && python3 -m quantopsy --help
+```
+
+Already in the checkout? Run `python3 -m quantopsy --help` or open
+`docs/launch/index.html`. The command does not install a global executable.
+The supported Python and OS combinations have yet to be verified as a full matrix.
+
+## What you can do today
+
+| Question | Command | Evidence |
+| --- | --- | --- |
+| What's in this file? | `inspect` | GGUF types, sizes, shapes and file digest |
+| Which numbers changed? | `diagnose`, `probe` | Tensor error or response to supplied activation vectors |
+| What if I restored this weight? | `plan`, `repair` | Explicit byte budget and a new verified GGUF bundle |
+| Did the change help? | `compare-behavior` | A decision against limits on measurements you supply |
+
+The CLI does not download weights, run inference or choose tensors. A successful
+repair verifies the rebuilt file. Establishing behavioral recovery requires
+[independently verified inference evidence](docs/behavior.md).
+
+Quantopsy is part of [AI Lab](https://github.com/alvarovillalbaa/ai-lab) and can be
+used independently. Lab owns revision selection and cross-component reporting.
+This repository owns GGUF handling, candidate construction and the frozen comparison.
+
+[Contribute](CONTRIBUTING.md) · [MIT software license](LICENSE) · [Format limits](docs/format.md) · [Product contract](docs/spec.md)
+
 <!-- project-family:start -->
 > **Project family:** [AI Research Lab](https://github.com/alvarovillalbaa#ai-research-lab) · **Area:** Quantization
 <!-- project-family:end -->
-
-Investigate quantization loss and create a local weight-restoration candidate.
-
-Quantopsy is the quantization component of [AI Lab](https://github.com/alvarovillalbaa/ai-lab).
-Use it independently from source. Lab owns the revision selection and cross-component study report.
-This repository owns GGUF handling, candidate construction and the [frozen behavior comparison](docs/behavior.md).
-
-The source inspects GGUF containers, compares selected weights and supplied
-linear activation probes, and restores explicitly selected Q4_0 tensors from
-an F16 reference (default v1) or F32 reference (explicit v2/v3) into a NEW GGUF bundle.
-V3 additionally permits explicit restoration of the Q4_0 input embedding after
-checking its width and tokenizer vocabulary shape.
-It uses Python 3.11+ and the standard
-library on POSIX macOS/Linux, with no model download, hosted service or inference
-engine. No Python/platform runtime matrix has been verified yet.
-
-**The first inference experiment failed its recovery criteria.** Actual
-reference/quantized/candidate inference recovered 10 of 11 qualifying losses
-but exceeded four regression limits on eight frozen story tasks. The
-[full result](docs/results/2026/11-08/behavioral-inference-attempt-2.md) retains
-the negative verdict and original token measurements. Parameter error and
-linear probes remain separate diagnostics; general behavioral recovery and
-the [full product objective](docs/spec.md) remain open.
 
 ## Use from source
 
@@ -44,9 +79,9 @@ python3 -m quantopsy repair reference-f16.gguf quantized-q4_0.gguf \
   --plan repair-plan.json --output-dir candidate-bundle
 ```
 
-These are usage examples, not observed model runs. Supply your own compatible,
+These examples show the command syntax. Supply your own compatible,
 licensed local files. The [provenance example](examples/provenance.example.json)
-contains required fields, not verified model identity or a weight license.
+lists the required fields. You must check model identity and usage rights.
 The [probe example](examples/probes.example.json) demonstrates a tiny 32-value
 input shape only; it must be replaced with relevant captured activation vectors
 of the selected tensor's first dimension.
@@ -56,7 +91,7 @@ revision/license provenance and an explicit added-weight/work budget. Repair
 rechecks those bindings and verifies the rebuilt candidate. Existing output
 paths, including empty directories and symlinks, are refused. The manifest is
 written last; use a bundle only when its completion manifest matches the model.
-An interrupted multi-file write is not an atomic transaction.
+An interrupted write can leave a partial bundle.
 
 ## Compare supplied task measurements
 
@@ -97,6 +132,9 @@ rights to third-party weights.
 Run your storage preflight before large checkpoints or outputs. Repair checks
 estimated output capacity and leaves 1 GiB free by default; `--reserve-bytes`
 does not replace a stricter local reserve policy. Neither input is rewritten.
+
+<details>
+<summary><strong>Historical checks, opt-in v2 and v3 profiles, and original study reports</strong></summary>
 
 ## Verification status
 
@@ -156,7 +194,7 @@ were not evaluated by that byte-level packet. The separate
 completed inference and failed its recovery criteria. Default v1 still excludes
 Q8 and requires selected F16 bytes.
 
-MIT licensed. Original implementation; see [primary sources](SOURCES.md).
+[Primary sources](SOURCES.md) document the implementation.
 
 ## Explicit input-embedding restoration v3
 
@@ -188,5 +226,7 @@ and **failed the unchanged recovery criteria**. Original token records,
 independent arithmetic and owned cleanup are retained; temporary CI is retired.
 The previous negative study is unchanged. Restoring more weights costs space
 and does not establish optimal quantization or general recovery.
+
+</details>
 
 [References](REFERENCES.md) · [Sources](SOURCES.md) · [Evidence limits](GAPS.md)
